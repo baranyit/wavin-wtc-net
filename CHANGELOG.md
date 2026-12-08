@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5 (unreleased, beta)
+
+Patch: CI dependency updates (GitHub Actions), no behaviour change.
+
+- The Claude security review skips Dependabot PRs (they get no Actions secrets), and
+  `actions/checkout` runs on v7 (#26).
+- Dependabot: `actions/checkout` 4 → 7 (#25), `astral-sh/setup-uv` 6 → 7 (#24).
+
 ## 0.2.4 (unreleased, beta)
 
 Patch: documentation only.
