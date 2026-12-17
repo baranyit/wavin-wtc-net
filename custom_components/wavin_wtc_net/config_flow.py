@@ -20,6 +20,7 @@ from .const import (
     CONF_NEUTRAL_COOL,
     CONF_NEUTRAL_HEAT,
     CONF_POLL_INTERVAL,
+    CONF_RECONNECT_BEFORE_POLL,
     CONF_UNITS,
     CONF_WHEEL_STEP_COOL,
     CONF_WHEEL_STEP_HEAT,
@@ -195,6 +196,10 @@ class WtcOptionsFlow(OptionsFlowWithReload):
                     CONF_POLL_INTERVAL,
                     default=max(current.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL), minimum),
                 ): vol.All(int, vol.Range(min=1, max=MAX_POLL_INTERVAL)),
+                vol.Required(
+                    CONF_RECONNECT_BEFORE_POLL,
+                    default=current.get(CONF_RECONNECT_BEFORE_POLL, False),
+                ): bool,
                 vol.Required(
                     CONF_MAX_GAP, default=current.get(CONF_MAX_GAP, DEFAULT_MAX_GAP)
                 ): vol.All(int, vol.Range(min=0, max=MAX_ALLOWED_GAP)),

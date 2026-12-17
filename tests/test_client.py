@@ -45,6 +45,55 @@ async def test_six_plus_four_snapshot_decodes_ten_zones_without_writes() -> None
     assert len(backend.records) == client.first_cycle_requests == 29
 
 
+async def test_fresh_socket_per_poll_shared_by_both_units() -> None:
+    clock, backend, client = make()
+    client.reconnect_before_poll = True
+    for cycle in range(1, 4):
+        snapshot = await client.read_snapshot()
+        assert all(u.available for u in snapshot.units)
+        assert backend.connect_attempts == cycle
+        clock.now += 50
+    assert backend.writes == []
+    assert _static_reads(backend) == 6
+
+
+async def test_first_read_recovers_after_backoff_without_losing_second_unit() -> None:
+    _, backend, client = make()
+    client.reconnect_before_poll = True
+    backend.faults.append(Fault("disconnect", unit_id=1))
+    snapshot = await client.read_snapshot()
+    assert all(u.available for u in snapshot.units)
+    failed, retry = backend.records[:2]
+    assert failed.outcome == "disconnect" and retry.outcome == "ok"
+    assert retry.start - failed.end >= 5
+    assert failed.address == retry.address == p.REG_WATER_TEMPERATURE
+    assert backend.connect_attempts == 2 and backend.writes == []
+
+
+async def test_retry_budget_is_shared_across_units_and_resets_next_cycle() -> None:
+    clock, backend, client = make()
+    client.reconnect_before_poll = True
+    backend.faults.extend([Fault("disconnect", unit_id=i) for i in (1, 2)])
+    result = await client.read_snapshot()
+    assert [u.available for u in result.units] == [True, False]
+    assert backend.connect_attempts == 2
+    clock.now += 50
+    # A successful unit 1 read clears the previous cycle's consecutive failure count.
+    backend.faults.append(Fault("disconnect", unit_id=2))
+    assert all(u.available for u in (await client.read_snapshot()).units)
+    assert backend.connect_attempts == 4 and backend.writes == []
+
+
+async def test_persistent_disconnect_stops_after_one_retry() -> None:
+    _, backend, client = make()
+    client.reconnect_before_poll = True
+    backend.faults.append(Fault("disconnect", remaining=10))
+    result = await client.read_snapshot()
+    assert not any(u.available for u in result.units)
+    assert len(backend.records) == backend.connect_attempts == 2
+    assert backend.writes == []
+
+
 async def test_snapshot_only_keeps_requested_addresses() -> None:
     _, _, client = make()
     snapshot = await client.read_snapshot()

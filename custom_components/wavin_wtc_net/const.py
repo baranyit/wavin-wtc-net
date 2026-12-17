@@ -17,6 +17,7 @@ DOMAIN: Final = "wavin_wtc_net"
 CONF_GATEWAY_ID: Final = "gateway_id"
 CONF_UNITS: Final = "units"  # {"1": 6, "2": 4}: Modbus unit ID -> number of zones
 CONF_POLL_INTERVAL: Final = "poll_interval"
+CONF_RECONNECT_BEFORE_POLL: Final = "reconnect_before_poll"
 CONF_MAX_GAP: Final = "max_gap"
 CONF_NEUTRAL_HEAT: Final = "neutral_heat"
 CONF_NEUTRAL_COOL: Final = "neutral_cool"

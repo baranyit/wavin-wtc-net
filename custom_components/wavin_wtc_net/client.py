@@ -8,7 +8,8 @@ Read policy:
 * static points (firmware, serial) are read on the first cycle after a (re)connect and then
   at most every ``static_refresh_interval``; last known values are kept in between;
 * ``max_gap`` (0..8) bridges unused addresses to save requests;
-* a failing request never causes extra traffic beyond a bounded same-cycle fallback:
+* optional fresh TCP sessions allow one connection-level read retry per snapshot;
+* device errors have a bounded same-cycle fallback:
   first without hole reads, then with corroborated points only. Optional points that failed
   are skipped for the rest of the connection.
 
@@ -17,11 +18,18 @@ Pure Python: no Home Assistant imports.
 
 from __future__ import annotations
 
+import logging
 import math
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 
-from .errors import WtcMalformedResponseError, WtcModbusExceptionError, WtcTransportError
+from .errors import (
+    WtcConnectionError,
+    WtcMalformedResponseError,
+    WtcModbusExceptionError,
+    WtcTimeoutError,
+    WtcTransportError,
+)
 from .models import GatewaySnapshot, RawImage, UnitSnapshot
 from .protocol import (
     MAX_ZONES,
@@ -38,6 +46,7 @@ from .protocol import (
 )
 from .transport import AsyncioClock, Clock, GatewayTransport
 
+_LOGGER = logging.getLogger(__name__)
 DEFAULT_MAX_GAP = 8
 MAX_ALLOWED_GAP = 8
 DEFAULT_STATIC_REFRESH_INTERVAL = 3600.0
@@ -109,6 +118,9 @@ class WtcReadClient:
         if len(set(ids)) != len(ids):
             raise ValueError("duplicate unit ids")
         self._transport = transport
+        self.reconnect_before_poll = False
+        self.dispatch_busy: Callable[[], bool] = lambda: False
+        self._retry_available = False
         self._units = tuple(units)
         self._max_gap = max_gap
         self._static_refresh_interval = static_refresh_interval
@@ -157,9 +169,19 @@ class WtcReadClient:
 
     async def read_snapshot(self) -> GatewaySnapshot:
         started = self._clock.monotonic()
-        units = []
-        for unit in self._units:
-            units.append(await self.read_unit(unit))
+        # Some gateways stop answering on idle sockets. Keep one connection for all
+        # units and avoid invalidating the generation of a debounced command.
+        if (
+            self.reconnect_before_poll
+            and self._transport.stats.connected
+            and not self.dispatch_busy()
+        ):
+            await self._transport.close()
+        self._retry_available = self.reconnect_before_poll
+        try:
+            units = [await self.read_unit(unit) for unit in self._units]
+        finally:
+            self._retry_available = False
         return GatewaySnapshot(tuple(units), started, self._clock.monotonic())
 
     async def read_unit(self, unit: UnitConfig) -> UnitSnapshot:
@@ -295,6 +317,36 @@ class WtcReadClient:
         failed_optional.append(f"{request.describe()}: {first_error}")
 
     async def _execute(
+        self,
+        unit: UnitConfig,
+        request: ReadRequest,
+        registers: dict[int, int],
+        coils: dict[int, bool],
+    ) -> None:
+        try:
+            await self._read_once(unit, request, registers, coils)
+        except (WtcConnectionError, WtcTimeoutError) as err:
+            # The transport already closed the broken connection. Respect its backoff.
+            if (
+                not self._retry_available
+                or self._transport.stats.consecutive_connection_failures > 1
+            ):
+                raise
+            self._retry_available = False
+            until = self._transport.stats.backoff_until
+            delay = max(0.0, until - self._clock.monotonic()) if until is not None else 0.0
+            _LOGGER.warning(
+                "WTC-NET: retrying unit %s read %s once after %.1f s: %s",
+                unit.unit_id,
+                request.describe(),
+                delay,
+                err,
+            )
+            if delay:
+                await self._clock.sleep(delay)
+            await self._read_once(unit, request, registers, coils)
+
+    async def _read_once(
         self,
         unit: UnitConfig,
         request: ReadRequest,

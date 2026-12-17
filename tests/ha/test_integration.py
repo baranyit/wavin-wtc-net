@@ -23,6 +23,7 @@ from custom_components.wavin_wtc_net.const import (
     CONF_GATEWAY_ID,
     CONF_MAX_GAP,
     CONF_POLL_INTERVAL,
+    CONF_RECONNECT_BEFORE_POLL,
     DOMAIN,
 )
 from custom_components.wavin_wtc_net.errors import WtcConnectionError
@@ -278,6 +279,22 @@ async def test_options_reject_interval_below_derived_minimum(
     )
     assert ok["type"] is FlowResultType.CREATE_ENTRY
     assert mock_entry.options[CONF_POLL_INTERVAL] == 90
+
+
+async def test_fresh_connection_option_reconnects_on_refresh(
+    hass: HomeAssistant, mock_device: MockWtcBackend, mock_entry: MockConfigEntry
+) -> None:
+    await _setup(hass, mock_entry)
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    saved = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_POLL_INTERVAL: 50, CONF_RECONNECT_BEFORE_POLL: True}
+    )
+    assert saved["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    before = mock_device.connect_attempts
+    await mock_entry.runtime_data.coordinator.async_refresh()
+    assert mock_device.connect_attempts == before + 1
+    assert mock_device.writes == []
 
 
 async def test_gap_zero_raises_the_minimum_interval(

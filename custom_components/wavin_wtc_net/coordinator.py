@@ -28,7 +28,7 @@ from .commands import (
     validate_wheel_target,
     validate_zone_mode,
 )
-from .const import DOMAIN
+from .const import CONF_RECONNECT_BEFORE_POLL, DOMAIN
 from .models import GatewaySnapshot
 from .poller import GatewayPoller
 
@@ -57,6 +57,7 @@ class WtcCoordinator(DataUpdateCoordinator[GatewaySnapshot]):
             update_interval=timedelta(seconds=interval),
         )
         self.client = client
+        client.reconnect_before_poll = entry.options.get(CONF_RECONNECT_BEFORE_POLL, False)
         self.executor = executor
         self.calibration = calibration_from_options(entry.options)
         self.poller = GatewayPoller(
@@ -65,6 +66,7 @@ class WtcCoordinator(DataUpdateCoordinator[GatewaySnapshot]):
             on_snapshot=executor.verify if executor else None,
         )
         if executor is not None:
+            client.dispatch_busy = lambda: executor.dispatch_busy
             executor.cycle_index = lambda: self.poller.cycles_started
             executor.on_change = self.async_update_listeners
 

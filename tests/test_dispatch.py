@@ -92,6 +92,21 @@ class Rig:
         return list(self.backend.writes)
 
 
+async def test_planned_reconnect_preserves_debounced_command_without_replay() -> None:
+    rig = Rig()
+    rig.client.reconnect_before_poll = True
+    rig.client.dispatch_busy = lambda: rig.executor.dispatch_busy
+    await rig.prime()
+    rig.submit(2, 2, 5)
+    await rig.client.read_snapshot()
+    assert rig.backend.connect_attempts == 1 and rig.writes == []
+    await rig.clock.advance(2.1)
+    await rig.client.read_snapshot()
+    assert rig.backend.connect_attempts == 2
+    assert rig.writes == [("write_register", 2, CODE_REG(2), 5)]
+    await rig.executor.close()
+
+
 async def test_nothing_is_written_before_the_quiet_period_ends() -> None:
     rig = Rig()
     await rig.prime()

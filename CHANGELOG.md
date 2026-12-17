@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (unreleased, beta)
+
+Minor: add an optional workaround for gateways that stop responding between polls (#28).
+
+- Enable **Reconnect before each poll** to refresh the TCP connection and allow one read
+  retry per cycle after the initial backoff. The default keeps the existing connection.
+- Skip planned reconnects while commands are queued or being sent. Writes are never retried.
+
 ## 0.2.5 (unreleased, beta)
 
 Patch: CI dependency updates (GitHub Actions), no behaviour change.
