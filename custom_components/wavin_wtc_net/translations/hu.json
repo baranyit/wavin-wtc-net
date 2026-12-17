@@ -39,6 +39,7 @@
         "description": "Ennek a beállításnak a minimális lekérdezési ideje {minimum} mp. A legnagyobb áthidalt cím-rés módosítása haladó beállítás: csak azt változtatja, hogyan hidalja át a használaton kívüli címeket, írni sosem ír (egyáltalán nincs írás). Írás: bekapcsolva a Home Assistantban beállított cél egyetlen tekerő-regiszterként, csak a kijelölt zónákba, a következő lekérdezés elején kerül elküldésre, és a következő olvasás megerősítése után jelenik meg. Máskülönben semmi nem íródik.",
         "data": {
           "poll_interval": "Lekérdezési idő (mp)",
+          "reconnect_before_poll": "Újracsatlakozás minden lekérdezési ciklus előtt",
           "max_gap": "Olvasásonként áthidalt legnagyobb címrés (0-8)",
           "neutral_heat": "Fűtési semleges hőmérséklet (°C), a tekerő középállása",
           "neutral_cool": "Hűtési semleges hőmérséklet (°C), a tekerő középállása",

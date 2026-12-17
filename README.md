@@ -13,7 +13,7 @@ controllers over **Modbus TCP**. No cloud, no Java bridge, no MQTT.
 [![HACS validation](https://github.com/baranyit/wavin-wtc-net/actions/workflows/hacs.yml/badge.svg)](https://github.com/baranyit/wavin-wtc-net/actions/workflows/hacs.yml)
 [![Hassfest](https://github.com/baranyit/wavin-wtc-net/actions/workflows/hassfest.yml/badge.svg)](https://github.com/baranyit/wavin-wtc-net/actions/workflows/hassfest.yml)
 
-> **Status: beta (0.2.5, available in the HACS default store).** Reading is the default and has been validated on one
+> **Status: beta (0.3.0, available in the HACS default store).** Reading is the default and has been validated on one
 > real installation. Writing is optional, off by default, and has been exercised on hardware on a
 > single zone. See [what was validated](#what-was-validated). This is an unofficial project,
 > not affiliated with or endorsed by Wavin. Use it at your own risk.
@@ -67,6 +67,7 @@ controller) to check connectivity. You can change the endpoint later with *Recon
 | Option | Default | Meaning |
 |---|---|---|
 | Poll interval | 60 s | Minimum is derived from the plan size (44 s for 6+4 zones), maximum 300 s. |
+| Reconnect before each poll | Off | Enable if all controllers repeatedly go unavailable after idle periods. |
 | Maximum address gap | 8 | Advanced: how many unused addresses a read may bridge (0 to 8). Lower means more requests. |
 | Heating / cooling neutral | 22 / 26 °C | The dial centre of the thermostat in each mode. |
 | Heating / cooling wheel step | 0.5 / 0.5 °C | Degrees per dial position. |
@@ -128,6 +129,16 @@ dial positions matches your neutral and step settings.
 - Automatic discovery of controllers does not exist; enter the unit IDs yourself.
 
 ## Diagnostics and troubleshooting
+
+If a read fails just after a polling pause and other controllers report reconnect backoff,
+try **Reconnect before each poll** in the integration options. This opens a fresh TCP connection
+for the whole gateway each cycle unless a command is queued or being sent. Each new connection
+also refreshes firmware and serial data and clears cached exclusions. Leave the option off on
+stable installations to reuse the existing connection.
+
+With the option enabled, a failed connection or read timeout can trigger one read retry per
+cycle after the initial backoff. Persistent failures still mark affected units unavailable.
+Commands are never retried.
 
 Download the diagnostics from the integration page: the host and the generated gateway ID are
 redacted, raw register/coil images are included for support, plus transport statistics and the

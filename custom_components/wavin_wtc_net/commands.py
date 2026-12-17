@@ -557,6 +557,11 @@ class CommandExecutor:
         if self._worker is None or self._worker.done():
             self._worker = asyncio.get_running_loop().create_task(self._run())
 
+    @property
+    def dispatch_busy(self) -> bool:
+        """A planned socket rotation must not invalidate a queued or in-flight write."""
+        return bool(self._queue.pending_count or (self._worker and not self._worker.done()))
+
     async def flush(self) -> None:
         """Write everything queued now, one request per command, in a fixed order."""
         commands = self._queue.take_pending()
